@@ -1,4 +1,4 @@
-```C++
+```C#
 using System.ComponentModel;
 using System.Globalization;
 using System.IO.Compression;
@@ -508,6 +508,8 @@ class Branch_and_bounds
 {
     int n;
     int m;
+    int temp;
+    int temp_var;
     bool IsHasSolve;
     string[] basis_variables_branch_and_bounds = null!;
     decimal[,] matrix_branch_and_bounds = null!;
@@ -530,6 +532,8 @@ class Branch_and_bounds
 
     void Make()
     {
+        temp = 0;
+        temp_var = 0;
         matrix_branch_and_bounds = new decimal[m+1,n];
         F_branch_and_bounds = new decimal[n];
         cols_branch_and_bounds = new decimal[m+1];
@@ -629,50 +633,112 @@ class Branch_and_bounds
         return IsHasSolve = false;
     }
 
+    // Функция проверки наличия оптимального решения
+    public bool CheckInSolveThis()
+    {
+        for(int i = 0; i<n; ++i)
+        {
+            if(cols_branch_and_bounds_new[i] % 1 != 0)
+            {
+                return IsHasSolve = true;
+            }
+        }
+        return IsHasSolve = false;
+    }    
+
     // Функция проверки наличия оптимального решения для ребенка
     Node? MakeChild(Branch_and_bounds branch, Node parent, bool IsLeft)
     {
         Node? Child = null;
-        if(CheckInSolve())
-        {
-            Child = new Node(branch);
 
-            if(IsLeft)
+        if(temp_var == 2)
+        {
+            --temp_var;
+        }
+        if(temp_var == 1)
+        {
+            if(CheckInSolve())
             {
-                CopyClass("low");
-                int temp = CheckSystem();
-                if(temp == 3)
+                Child = new Node(branch);
+
+                if(IsLeft)
                 {
-                    Console.WriteLine("Система не имеет решений");
-                    return null;
-                }
-                if(temp == 5)
-                {
-                    for(int i = 0; i<n; ++i)
+                    CopyClass("low");
+                    int temp = CheckSystem();
+                    if(temp == 3)
                     {
-                        if(F_branch_and_bounds_new[i] > 0)
+                        Console.WriteLine("Система не имеет решений");
+                        return null;
+                    }
+                    if(temp == 5)
+                    {
+                        for(int i = 0; i<n; ++i)
                         {
-                            SimplexTab(() => Find_row(Find_cols_in_func),Find_cols_in_func);
-                            Refresh_massives();
-                            PrintBranchAndBounds();
-                            parent.left = Child;
+                            if(F_branch_and_bounds_new[i] > 0)
+                            {
+                                SimplexTab(() => Find_row(Find_cols_in_func),Find_cols_in_func);
+                                Refresh_massives();
+                                PrintBranchAndBounds();
+                                parent.left = Child;
+                            }
+                        }
+                    }
+                    if(temp == 4)
+                    {
+                        for(int i = 0; i<m+1; ++i)
+                        {
+                            if(cols_branch_and_bounds_new[i] < 0)
+                            {
+                                for(int j = 0; j<n; ++j)
+                                {
+                                    if(matrix_branch_and_bounds_new[i,j] < 0)
+                                    {
+                                        SimplexTab(() => Find_row(Find_col),Find_col);
+                                        Refresh_massives();
+                                        PrintBranchAndBounds();
+                                        parent.left = Child;
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                if(temp == 4)
+                else
                 {
-                    for(int i = 0; i<m+1; ++i)
+                    CopyClass("high");
+                    int temp = CheckSystem();
+                    if(temp == 3)
                     {
-                        if(cols_branch_and_bounds_new[i] < 0)
+                        Console.WriteLine("Система не имеет решений");
+                    }
+                    if(temp == 5)
+                    {
+                        for(int i = 0; i<n; ++i)
                         {
-                            for(int j = 0; j<n; ++j)
+                            if(F_branch_and_bounds_new[i] > 0)
                             {
-                                if(matrix_branch_and_bounds_new[i,j] < 0)
+                                SimplexTab(() => Find_row(Find_cols_in_func),Find_cols_in_func);
+                                Refresh_massives();
+                                PrintBranchAndBounds();
+                                parent.right = Child;
+                            }
+                        }
+                    }
+                    if(temp == 4)
+                    {
+                        for(int i = 0; i<m+1; ++i)
+                        {
+                            if(cols_branch_and_bounds_new[i] < 0)
+                            {
+                                for(int j = 0; j<n; ++j)
                                 {
-                                    SimplexTab(() => Find_row(Find_col),Find_col);
-                                    Refresh_massives();
-                                    PrintBranchAndBounds();
-                                    parent.left = Child;
+                                    if(matrix_branch_and_bounds_new[i,j] < 0)
+                                    {
+                                        SimplexTab(() => Find_row(Find_col),Find_col);
+                                        Refresh_massives();
+                                        PrintBranchAndBounds();
+                                        parent.right = Child;
+                                    }
                                 }
                             }
                         }
@@ -681,55 +747,110 @@ class Branch_and_bounds
             }
             else
             {
-                CopyClass("high");
-                int temp = CheckSystem();
-                if(temp == 3)
+                Console.WriteLine("Нецелого числа в столбце свободных членов нет");
+            }
+        }
+        else if(temp == 0)
+        {
+            if(CheckInSolveThis())
+            {
+                Child = new Node(branch);
+
+                if(IsLeft)
                 {
-                    Console.WriteLine("Система не имеет решений");
-                }
-                if(temp == 5)
-                {
-                    for(int i = 0; i<n; ++i)
+                    CopyClass("low");
+                    int temp = CheckSystem();
+                    if(temp == 3)
                     {
-                        if(F_branch_and_bounds_new[i] > 0)
+                        Console.WriteLine("Система не имеет решений");
+                        return null;
+                    }
+                    if(temp == 5)
+                    {
+                        for(int i = 0; i<n; ++i)
                         {
-                            SimplexTab(() => Find_row(Find_cols_in_func),Find_cols_in_func);
-                            Refresh_massives();
-                            PrintBranchAndBounds();
-                            parent.right = Child;
+                            if(F_branch_and_bounds_new[i] > 0)
+                            {
+                                SimplexTab(() => Find_row(Find_cols_in_func),Find_cols_in_func);
+                                Refresh_massives();
+                                PrintBranchAndBounds();
+                                parent.left = Child;
+                            }
+                        }
+                    }
+                    if(temp == 4)
+                    {
+                        for(int i = 0; i<m+1; ++i)
+                        {
+                            if(cols_branch_and_bounds_new[i] < 0)
+                            {
+                                for(int j = 0; j<n; ++j)
+                                {
+                                    if(matrix_branch_and_bounds_new[i,j] < 0)
+                                    {
+                                        SimplexTab(() => Find_row(Find_col),Find_col);
+                                        Refresh_massives();
+                                        PrintBranchAndBounds();
+                                        parent.left = Child;
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                if(temp == 4)
+                else
                 {
-                    for(int i = 0; i<m+1; ++i)
+                    CopyClass("high");
+                    int temp = CheckSystem();
+                    if(temp == 3)
                     {
-                        if(cols_branch_and_bounds_new[i] < 0)
+                        Console.WriteLine("Система не имеет решений");
+                    }
+                    if(temp == 5)
+                    {
+                        for(int i = 0; i<n; ++i)
                         {
-                            for(int j = 0; j<n; ++j)
+                            if(F_branch_and_bounds_new[i] > 0)
                             {
-                                if(matrix_branch_and_bounds_new[i,j] < 0)
+                                SimplexTab(() => Find_row(Find_cols_in_func),Find_cols_in_func);
+                                Refresh_massives();
+                                PrintBranchAndBounds();
+                                parent.right = Child;
+                            }
+                        }
+                    }
+                    if(temp == 4)
+                    {
+                        for(int i = 0; i<m+1; ++i)
+                        {
+                            if(cols_branch_and_bounds_new[i] < 0)
+                            {
+                                for(int j = 0; j<n; ++j)
                                 {
-                                    SimplexTab(() => Find_row(Find_col),Find_col);
-                                    Refresh_massives();
-                                    PrintBranchAndBounds();
-                                    parent.right = Child;
+                                    if(matrix_branch_and_bounds_new[i,j] < 0)
+                                    {
+                                        SimplexTab(() => Find_row(Find_col),Find_col);
+                                        Refresh_massives();
+                                        PrintBranchAndBounds();
+                                        parent.right = Child;
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-        }
-        else
-        {
-            Console.WriteLine("Нецелого числа в столбце свободных членов нет");
+            else
+            {
+                Console.WriteLine("Нецелого числа в столбце свободных членов нет");
+            }            
         }
 
+        ++temp_var;
         return Child;
     }
 
-    // Функция для проверки наличия решения
+    // Функция для проверки наличия решениCheckInSolveя
     int CheckSystem()
     {
         int CountVariable = 0;
@@ -753,7 +874,7 @@ class Branch_and_bounds
                 ++CountVariable; 
             }
         }
-        if(CountVariable == m)
+        if(CountVariable == m+1)
         {
             IfHasntASolver = false;
             return 5; // Опорное решение только, если все свободные кэфы >= 0
@@ -947,20 +1068,12 @@ class Branch_and_bounds
                 }
             }
             F_branch_and_bounds_new_additional[Find_col] = -F_branch_and_bounds_new[Find_col]/matrix_branch_and_bounds_new[Find_row,Find_col];
-            for(int i = 0; i<m+1; ++i)
+            for (int j = 0; j < n; ++j)
             {
-                if(i != Find_row)
+                if (j != Find_col)
                 {
-                    for(int j = 0; j<n; ++j)
-                    {
-                        if(j != Find_col)
-                        {
-                            F_branch_and_bounds_new_additional[j] = F_branch_and_bounds_new[j] - (matrix_branch_and_bounds_new[Find_row,j]*matrix_branch_and_bounds_new[i,Find_col])/matrix_branch_and_bounds_new[Find_row,Find_col];
-                        }                        
-                    }
-
+                    F_branch_and_bounds_new_additional[j] = F_branch_and_bounds_new[j] - (F_branch_and_bounds_new[Find_col] * matrix_branch_and_bounds_new[Find_row, j]) / matrix_branch_and_bounds_new[Find_row, Find_col];
                 }
-
             }
         }
 
@@ -976,10 +1089,25 @@ class Branch_and_bounds
     {
         Branch_and_bounds branch = root.branch_and_bounds!;
 
-        if(!branch.CheckInSolve())
+        if(temp == 2)
         {
-            Console.WriteLine("Найдено целочисленное решение");
-            return;
+            --temp;
+        }
+        if(temp == 1)
+        {
+            if(!branch.CheckInSolveThis())
+            {
+                Console.WriteLine("Найдено целочисленное решение");
+                return;
+            }
+        }
+        else
+        {
+            if(!branch.CheckInSolve())
+            {
+                Console.WriteLine("Найдено целочисленное решение");
+                return;
+            }
         }
 
         Node? left_child = branch.MakeChild(branch, root, true);
@@ -995,6 +1123,7 @@ class Branch_and_bounds
         {
             BuildTree(right_child);
         }
+        ++temp;
     }
 
     // Функция для запуска МВГ
